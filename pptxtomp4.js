@@ -11,17 +11,9 @@ async function pptxtomp4_convertPPTXToMp4(pptxPath) {
         const pptDir = window.electronAPI.path.dirname(pptxPath);
         const pptBase = window.electronAPI.path.basename(pptxPath)
                             .replace(window.electronAPI.path.extname(pptxPath), '');
-        // 出力先フォルダは "<PPTXファイル名>_pngconvert" とする
-        const outputFolder = pptDir + "\\" + pptBase + "_pngconvert";
-
         // winaxを利用してPPTXをPNG連番に変換する
-        try {
-            const outputFolder = await window.electronAPI.convertPptxToPngWinax(pptxPath);
-            console.log("[pptxtomp4.js] PNG出力フォルダ:", outputFolder);
-        } catch (error) {
-            showMessage("PPTX conversion failed: " + (error.message || error), 5000, "alert");
-            throw error;
-        }
+        const outputFolder = await window.electronAPI.convertPptxToPngWinax(pptxPath);
+        console.log("[pptxtomp4.js] PNG出力フォルダ:", outputFolder);
 
         // 出力フォルダ内のPNGファイル一覧を取得する
         let pngFiles = await window.electronAPI.getPngFiles(outputFolder);
@@ -96,7 +88,8 @@ async function convertPptxToMp4(originalPath, tempEntryPath) {
     } catch (error) {
          console.error(`[pptxtomp4.js] PPTX conversion failed: ${originalPath}`, error);
          // エラーメッセージを Info ウィンドウに表示
-         showMessage("PPTX conversion failed. PowerPoint may not be running properly.", 5000, "alert");
+         const detail = error && error.message ? error.message : String(error);
+         showMessage("PPTX conversion failed: " + detail, 8000, "alert");
 
          // 失敗時に仮エントリをエラー状態に更新
          if (tempIndex !== -1) {

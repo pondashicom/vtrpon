@@ -18,8 +18,9 @@ function read(relativePath) {
     return fs.readFileSync(path.join(repoRoot, relativePath), 'utf8');
 }
 
-test('2.6.7 release exposes GPL, source, notices, and dependency lock', () => {
+test('release exposes GPL, source, notices, and the matching dependency lock', () => {
     const packageJson = JSON.parse(read('package.json'));
+    const lock = JSON.parse(read('package-lock.json'));
     const destinations = new Map(
         packageJson.build.extraResources.map((entry) => [
             entry.to,
@@ -27,7 +28,9 @@ test('2.6.7 release exposes GPL, source, notices, and dependency lock', () => {
         ])
     );
 
-    assert.equal(packageJson.version, '2.6.7');
+    assert.match(packageJson.version, /^\d+\.\d+\.\d+$/);
+    assert.equal(lock.version, packageJson.version);
+    assert.equal(lock.packages[''].version, packageJson.version);
     assert.equal(packageJson.license, 'GPL-3.0-or-later');
     assert.equal(destinations.get('COPYING'), 'LICENSE/gpl-3.0.txt');
     assert.equal(destinations.get('LICENSE.txt'), 'LICENSE/LICENSE.txt');
@@ -121,6 +124,10 @@ test('CI and release builds use separate source-verification gates', () => {
         workflow,
         /run: npm run build:win/
     );
+    const windows = workflow.split('  build-win:')[1];
+    assert.match(windows, /run: npm ci --ignore-scripts --include=optional/);
+    assert.match(windows, /run: node node_modules\/electron\/install\.js/);
+    assert.match(windows, /run: node node_modules\/ffmpeg-static\/install\.js/);
     assert.doesNotMatch(workflow, /GH_TOKEN/);
 });
 
@@ -158,11 +165,15 @@ test('source notice identifies exact public tag and binary gates', () => {
     const binaryVerifier = read('scripts/runtime-binary-validation.js');
     const main = read('main.js');
 
-    assert.match(source, /v2\.6\.7/);
-    assert.match(
-        source,
-        /github\.com\/pondashicom\/vtrpon\/tree\/v2\.6\.7/
-    );
+    const { version } = JSON.parse(read('package.json'));
+    const { packages } = JSON.parse(read('package-lock.json'));
+    for (const text of [source, notice]) {
+        assert.ok(text.includes(`github.com/pondashicom/vtrpon/tree/v${version}`));
+        assert.ok(text.includes(`github.com/pondashicom/vtrpon/archive/refs/tags/v${version}.zip`));
+    }
+    assert.ok(thirdParty.includes(`VTR-PON2 ${version} THIRD-PARTY NOTICES`));
+    assert.ok(thirdParty.includes(`Electron ${packages['node_modules/electron'].version}:`));
+    assert.ok(thirdParty.includes(`winax ${packages['node_modules/winax'].version}:`));
     assert.match(notice, /GPL-3\.0-or-later/);
     assert.match(notice, /Third-party components retain their own licenses/);
     assert.match(thirdParty, /FFmpeg 6\.1\.1 on Windows x64/);

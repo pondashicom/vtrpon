@@ -3055,8 +3055,8 @@ ipcMain.handle('convert-pptx-to-png-winax', async (event, pptxPath) => {
     console.log('[main.js] Debug: convert-pptx-to-png-winax available =', avail);
 
     if (!avail) {
-        console.error('[main.js] convert-pptx-to-png-winax is only supported');
-        throw new Error('Unsupported platform for PPTX to PNG conversion.');
+        console.error('[main.js] PPTX conversion module (winax) is unavailable');
+        throw new Error('The PPTX conversion module (winax) is unavailable. This VTR-PON2 build cannot import PowerPoint files.');
     }
     try {
         const outputFolder = await pptxConverterWinax.convertPPTXToPNG(pptxPath);

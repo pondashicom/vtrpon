@@ -1,4 +1,4 @@
-VTR-PON2 2.6.7 THIRD-PARTY NOTICES
+VTR-PON2 2.6.9 THIRD-PARTY NOTICES
 
 This file identifies the principal third-party components in the Windows x64
 and macOS arm64 distributions. Exact npm dependency versions and integrity
@@ -8,7 +8,7 @@ they cover.
 
 1. Electron runtime
 
-- Electron 39.8.6: MIT License
+- Electron 43.8.1: MIT License
 - Node.js and Chromium components: their respective licenses
 - Installed notices produced by the Electron distribution:
   LICENSE.electron.txt and LICENSES.chromium.html
@@ -23,7 +23,7 @@ they cover.
 - fluent-ffmpeg 2.1.3: MIT
 - node-fetch 3.3.2: MIT
 - papaparse 5.5.3: MIT
-- winax 3.6.5: MIT (Windows only)
+- winax 3.6.9: MIT (Windows only)
 
 The transitive package inventory is fixed by NPM-DEPENDENCIES-LOCK.json.
 It includes MIT, ISC, BSD/0BSD, and Apache-2.0 components. The full license

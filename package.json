@@ -1,17 +1,18 @@
 {
     "name": "VTR-PON2",
-    "version": "2.6.8",
+    "version": "2.6.9",
     "main": "main.js",
     "scripts": {
         "test": "node --test",
         "start": "electron .",
         "verify:runtime-binaries": "node scripts/verify-runtime-binaries.js",
+        "verify:pptx-runtime": "node scripts/verify-pptx-runtime.js",
         "verify:playlist-rendering": "electron scripts/verify-playlist-rendering.js",
         "verify:release-source": "node scripts/verify-release-source.js",
         "build": "npm run verify:runtime-binaries && electron-builder --publish=never",
         "build:win": "npm run verify:runtime-binaries && npm run rebuild:win && electron-builder --win --x64 --publish=never",
         "build:release": "npm run verify:release-source && electron-builder --publish=never",
-        "rebuild:win": "npx @electron/rebuild -f -w winax,@julusian/freetype2 --arch=x64",
+        "rebuild:win": "npx @electron/rebuild -f -w winax,@julusian/freetype2 --arch=x64 && npm run verify:pptx-runtime",
         "dist:win": "npm run verify:release-source && npm run rebuild:win && electron-builder --win --x64 --publish=never",
         "deps:mac-arm64": "electron-builder install-app-deps --platform=darwin --arch=arm64",
         "dist:mac-arm64": "npm run verify:release-source && npm run deps:mac-arm64 && electron-builder --mac --arm64 --publish=never",
@@ -42,10 +43,15 @@
     "overrides": {
         "form-data": "^4.0.6",
         "tmp": "^0.2.6",
-        "tar": "^7.5.16",
+        "tar": "^8.1.9",
         "ip-address": "^10.1.1",
         "js-yaml": "^4.3.2",
-        "minimatch": "^11.0.1",
+        "minimatch": "^11.0.13",
+        "glob": "^14.0.9",
+        "@electron/asar": "^4.3.4",
+        "app-builder-lib": {
+            "semver": "^7.8.6"
+        },
         "ajv": "^8.18.0",
         "fast-uri": "^3.1.8",
         "picomatch": "^4.0.4",
@@ -69,6 +75,8 @@
         "afterPack": "scripts/electron-builder-after-pack.js",
         "files": [
             "**/*",
+            "!readme/**/*",
+            "!start_vtrpon.bat",
             "!dist",
             "!dist/**/*",
             "!dist-validation",
