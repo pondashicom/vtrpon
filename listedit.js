@@ -211,10 +211,121 @@ function attachImmediateButtonHandler(target, handler) {
 
 // 現在編集中のアイテムIDを保持する変数
 let currentEditingItemId = null;
+const editVideoPlayerBindings = new WeakMap();
 
 // 動画プレーヤーの初期化
 function setupVideoPlayer(videoElement, filenameDisplay) {
+    const existingBinding = editVideoPlayerBindings.get(videoElement);
+    if (existingBinding) {
+        existingBinding.reset();
+        return;
+    }
+
+    let activeLoad = null;
+    const resetLoad = () => {
+        activeLoad = null;
+        currentEditingItemId = null;
+    };
+    const isCurrentLoad = (load) => (
+        load !== null && activeLoad === load &&
+        currentEditingItemId === load.itemId && videoElement.src === load.source
+    );
+    editVideoPlayerBindings.set(videoElement, { reset: resetLoad });
+
+    // 素材選択のたびに増やさず、同じ動画要素の読み込み完了を1本で監視する。
+    videoElement.addEventListener('loadedmetadata', async () => {
+        const load = activeLoad;
+        if (!isCurrentLoad(load) || videoElement.readyState < 1 || videoElement.currentSrc !== load.source) {
+            return;
+        }
+
+        const metadataVersion = {};
+        load.metadataVersion = metadataVersion;
+        const duration = videoElement.duration;
+        const isCurrentMetadata = () => (
+            isCurrentLoad(load) && load.metadataVersion === metadataVersion &&
+            videoElement.readyState >= 1 && videoElement.currentSrc === load.source
+        );
+        setVideoLoadedState(true);
+
+        // 非同期の状態取得・保存中に別の素材へ移った場合、古い結果を適用しない。
+        const playlist = await stateControl.getPlaylistState();
+        if (!isCurrentMetadata()) return;
+        const updatedPlaylist = playlist.map(file => {
+            if (file.playlistItem_id === load.itemId) {
+                return {
+                    ...file,
+                    inPoint: file.inPoint || "00:00:00.00",
+                    outPoint: file.outPoint || formatTime(duration),
+                    startMode: file.startMode || "PAUSE",
+                    endMode: file.endMode || "OFF",
+                    defaultVolume: file.defaultVolume ?? 100,
+                    startFadeInSec: (typeof file.startFadeInSec === 'number' && file.startFadeInSec >= 0)
+                        ? parseFloat(file.startFadeInSec.toFixed(1))
+                        : 1.0
+                };
+            }
+            return file;
+        });
+
+        await stateControl.setPlaylistState(updatedPlaylist);
+        if (!isCurrentMetadata()) return;
+
+        const currentItem = updatedPlaylist.find(file => file.playlistItem_id === load.itemId);
+        const startMode = currentItem?.startMode || "PAUSE";
+        const endMode = currentItem?.endMode || "OFF";
+        const volumeValueFromState = currentItem?.defaultVolume ?? 100;
+
+        updateStartModeButtons(startMode);
+        updateEndModeButtons(endMode);
+        updateFtbButton(!!currentItem?.ftbEnabled);
+        updateRepeatConfigUI();
+        updateGotoConfigUI();
+
+        const volumeSlider = document.getElementById('listedit-volume-slider');
+        const volumeValue = document.getElementById('volume-value');
+        if (volumeSlider && volumeValue) {
+            volumeSlider.value = volumeValueFromState;
+            volumeValue.textContent = `${volumeValueFromState}%`;
+            volumeSlider.style.setProperty('--value', `${volumeValueFromState}%`);
+            volumeAdjustmentFactor = volumeValueFromState / 100;
+        }
+
+        const inPointTime = document.getElementById('in-point-time');
+        const outPointTime = document.getElementById('out-point-time');
+        const inPointButton = document.getElementById('in-point');
+        const outPointButton = document.getElementById('out-point');
+        if (inPointTime && currentItem?.inPoint) {
+            inPointTime.textContent = currentItem.inPoint;
+            inPoint = parseTime(currentItem.inPoint);
+            updateButtonColor(inPointButton, inPoint > 0);
+            videoElement.currentTime = inPoint;
+        }
+        if (outPointTime && currentItem?.outPoint) {
+            outPointTime.textContent = currentItem.outPoint;
+            outPoint = parseTime(currentItem.outPoint);
+            const roundedDuration = parseFloat(duration.toFixed(2));
+            const isOutPointAtEnd = Math.abs(outPoint - roundedDuration) < 0.01;
+            updateButtonColor(outPointButton, !isOutPointAtEnd);
+        }
+
+        updateFtbRateUI(document.getElementById('ftbRate'));
+        updateStartFadeInSecUI(document.getElementById('startFadeInSec'));
+        const repeatCountInput = document.getElementById('repeatCount');
+        const repeatInfinityCheckbox = document.getElementById('repeatInfinity');
+        const repeatEndModeSelect = document.getElementById('end-repeat-endmode-select');
+        updateRepeatConfigUI(repeatCountInput, repeatInfinityCheckbox, repeatEndModeSelect);
+        updateListeditSeekBarMarkers(inPoint, outPoint);
+    });
+
+    videoElement.addEventListener('error', () => {
+        if (!isCurrentLoad(activeLoad) || !videoElement.error) return;
+        resetLoad();
+        setVideoLoadedState(false);
+    });
+
     window.electronAPI.onUpdateEditState(async (itemData) => {
+        resetLoad();
         if (!itemData || !itemData.playlistItem_id) {
             logInfo('[listedit.js] Invalid edit state data received.');
             filenameDisplay.textContent = 'No file loaded';
@@ -228,8 +339,10 @@ function setupVideoPlayer(videoElement, filenameDisplay) {
         // 新たなアイテムに切り替える際に、前回の Start Fade-in 値のキャッシュもリセット
         lastStartFadeInUIValue = null;
 
-        // 現在編集中のアイテムIDを記憶
+        // 現在編集中のアイテムIDと読み込み要求を記憶
         currentEditingItemId = itemData.playlistItem_id;
+        const load = { itemId: currentEditingItemId, source: null };
+        activeLoad = load;
 
         // 別アイテム読み込み開始時点で、UIを一度初期化（前アイテムのGOTO表示が残るのを防ぐ）
         setVideoLoadedState(false);
@@ -242,6 +355,7 @@ function setupVideoPlayer(videoElement, filenameDisplay) {
         } else {
             videoElement.src = itemData.path;
         }
+        load.source = videoElement.src;
         videoElement.load();
 
         // PFLがONなら、ソース切替直後に再バインドを仕込む
@@ -250,94 +364,6 @@ function setupVideoPlayer(videoElement, filenameDisplay) {
             await rebindPFLToCurrentVideo();
         }
 
-        videoElement.addEventListener('loadedmetadata', async () => {
-            setVideoLoadedState(true); 
-
-            // In/Out、StartMode、EndMode の初期値を設定
-            const playlist = await stateControl.getPlaylistState();
-            const updatedPlaylist = playlist.map(file => {
-                if (file.playlistItem_id === currentEditingItemId) {
-                    return {
-                        ...file,
-                        inPoint: file.inPoint || "00:00:00.00", 
-                        outPoint: file.outPoint || formatTime(videoElement.duration),
-                        startMode: file.startMode || "PAUSE",
-                        endMode: file.endMode || "OFF",
-                        defaultVolume: file.defaultVolume ?? 100,
-                        startFadeInSec: (typeof file.startFadeInSec === 'number' && file.startFadeInSec >= 0)
-                            ? parseFloat(file.startFadeInSec.toFixed(1))
-                            : 1.0
-                    };
-                }
-                return file;
-            });
-            
-            await stateControl.setPlaylistState(updatedPlaylist);
-
-            const currentItem = updatedPlaylist.find(file => file.playlistItem_id === currentEditingItemId);
-            const startMode = currentItem?.startMode || "PAUSE";
-            const endMode = currentItem?.endMode || "OFF";
-
-            const volumeValueFromState = currentItem?.defaultVolume ?? 100;
-
-            updateStartModeButtons(startMode);
-            updateEndModeButtons(endMode);
-            updateFtbButton(!!currentItem?.ftbEnabled);
-            updateRepeatConfigUI();
-            updateGotoConfigUI();
-
-            // 音量の復元処理
-            const volumeSlider = document.getElementById('listedit-volume-slider');
-            const volumeValue = document.getElementById('volume-value');
-            if (volumeSlider && volumeValue) {
-                volumeSlider.value = volumeValueFromState;
-                volumeValue.textContent = `${volumeValueFromState}%`;
-                volumeSlider.style.setProperty('--value', `${volumeValueFromState}%`);
-                volumeAdjustmentFactor = volumeValueFromState / 100;
-            }
-
-            // IN/OUT点の復元処理
-            const inPointTime = document.getElementById('in-point-time');
-            const outPointTime = document.getElementById('out-point-time');
-            const inPointButton = document.getElementById('in-point');
-            const outPointButton = document.getElementById('out-point');
-            const defaultVolume = currentItem?.defaultVolume || 100;
-
-            if (inPointTime && currentItem?.inPoint) {
-                inPointTime.textContent = currentItem.inPoint;
-                inPoint = parseTime(currentItem.inPoint); 
-                updateButtonColor(inPointButton, inPoint > 0); 
-                
-                // シークバーをIN点の位置に進める
-                videoElement.currentTime = inPoint;
-            }
-            if (outPointTime && currentItem?.outPoint) {
-                outPointTime.textContent = currentItem.outPoint;
-                outPoint = parseTime(currentItem.outPoint); // OUT点を状態に設定
-
-                // OUT点が動画の長さと等しい場合、グレーにする
-                const duration = parseFloat(videoElement.duration.toFixed(2)); 
-                const isOutPointAtEnd = Math.abs(outPoint - duration) < 0.01;
-                updateButtonColor(outPointButton, !isOutPointAtEnd);
-            }
-
-            // FTB Rate の UI を更新
-            const ftbRateInput = document.getElementById('ftbRate');
-            updateFtbRateUI(ftbRateInput);
-
-            // Start Fade-in 秒数の UI を更新
-            const startFadeInInput = document.getElementById('startFadeInSec');
-            updateStartFadeInSecUI(startFadeInInput);
-
-            // Repeat 回数・終了後エンドモードの UI を更新
-            const repeatCountInput = document.getElementById('repeatCount');
-            const repeatInfinityCheckbox = document.getElementById('repeatInfinity');
-            const repeatEndModeSelect = document.getElementById('end-repeat-endmode-select');
-            updateRepeatConfigUI(repeatCountInput, repeatInfinityCheckbox, repeatEndModeSelect);
-
-            // INOUTマーカー位置を更新
-            updateListeditSeekBarMarkers(inPoint, outPoint);
-        });
     });
 }
 
