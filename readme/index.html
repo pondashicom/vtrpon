@@ -80,7 +80,7 @@
                 <p>ビデオ・音声・UVCビデオ・静止画をシームレスにポン出し</p>
 
                 <a href="./download/vtrponsetup2.7.0.zip" class="download-link hero-download">Windows 2.7.0 ダウンロード</a>
-                <a href="./download/mac/VTR-PON2-2.6.9-arm64.dmg" class="download-link hero-download">Mac(Appleシリコン) 2.6.9 ダウンロード</a>
+                <a href="./download/mac/VTR-PON2-2.7.0-arm64.dmg" class="download-link hero-download">Mac(Appleシリコン) 2.7.0 ダウンロード</a>
 
                 <!-- Twitter フォローボタン -->
                 <h3>
@@ -147,9 +147,9 @@
             <h2>インストール手順</h2>
             <div class="download-container">
                 <a href="./download/vtrponsetup2.7.0.zip" class="download-link hero-download">Windows 2.7.0 ダウンロード</a>
-                <a href="./download/mac/VTR-PON2-2.6.9-arm64.dmg" class="download-link hero-download">Mac(Appleシリコン) 2.6.9 ダウンロード</a>
+                <a href="./download/mac/VTR-PON2-2.7.0-arm64.dmg" class="download-link hero-download">Mac(Appleシリコン) 2.7.0 ダウンロード</a>
             </div>
-            <p><a href="https://github.com/pondashicom/vtrpon/tree/v2.7.0">Windows版 2.7.0 のソースコード（GitHub）</a> / <a href="https://github.com/pondashicom/vtrpon/tree/v2.6.9">Mac版 2.6.9 のソースコード（GitHub）</a></p>
+            <p><a href="https://github.com/pondashicom/vtrpon/tree/v2.7.0">Windows版 2.7.0 のソースコード（GitHub）</a> / <a href="./download/mac/VTR-PON2-2.7.0-source.zip">Mac版 2.7.0 のソースコード（ZIP）</a></p>
             <ol>
                 <li>お使いのOS用のファイルをダウンロードします</li>
                 <li>Windowsでは、ダウンロードしたZIPファイルを展開します</li>
@@ -976,11 +976,19 @@
             <h2>バージョン履歴</h2>
             <ul>
                <li>
-                   [2026/12/24] ver2.7.0 Windows版
+                   [2026/12/24] ver2.7.0 Windows版・Mac版共通
                    <ul>
-                       <li>EDITで動画を繰り返し選択すると、動画情報の読み込み時に同じ処理が重複して実行される不具合を修正しました。</li>
-                       <li>EDITで動画を切り替えた後に、前の動画の読み込み結果が反映される不具合を修正しました。</li>
-                       <li>CSVの読み込みに使用するPapa Parseを5.7.2に更新しました。</li>
+                       <li>脆弱性対策
+                           <ul>
+                               <li>CSV読み込み用ライブラリ（Papa Parse）を5.7.2に更新し、脆弱性に対応</li>
+                           </ul>
+                       </li>
+                       <li>EDITの不具合修正
+                           <ul>
+                               <li>動画を繰り返し選択すると、動画情報の読み込み処理が重複する不具合を修正</li>
+                               <li>動画を切り替えた際に、前の動画の情報が反映される不具合を修正</li>
+                           </ul>
+                       </li>
                    </ul>
                </li>
                <li>
